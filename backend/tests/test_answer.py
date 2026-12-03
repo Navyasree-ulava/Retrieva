@@ -6,6 +6,7 @@ from app.answer import (
     answer_question,
     build_context,
     find_citations,
+    openai_generator,
 )
 from app.errors import GenerationError
 from app.indexing import index_file
@@ -105,3 +106,59 @@ def test_context_respects_character_budget():
     big = "x" * 7000
     sources, _, truncated = build_context([result(1, big), result(2, big)])
     assert len(sources) == 1 and truncated
+
+
+# ---- OpenAI adapter (stubbed client, no network) ---------------------------
+
+
+class StubResponses:
+    def __init__(self, error=None):
+        self.error = error
+        self.calls = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.error:
+            raise self.error
+        return type("Response", (), {"output_text": "Answer [Source 1]."})()
+
+
+def make_generator(monkeypatch, responses, api_key="sk-test"):
+    stub = type("Client", (), {"responses": responses})()
+    monkeypatch.setattr("app.answer.OpenAI", lambda **kwargs: stub)
+    return openai_generator(api_key, "test-model")
+
+
+def test_openai_generator_sends_system_and_user_prompts(monkeypatch):
+    responses = StubResponses()
+    generate = make_generator(monkeypatch, responses)
+    assert generate("system text", "user text") == "Answer [Source 1]."
+    call = responses.calls[0]
+    assert call["model"] == "test-model"
+    assert call["input"] == [
+        {"role": "system", "content": "system text"},
+        {"role": "user", "content": "user text"},
+    ]
+
+
+def test_openai_generator_requires_an_api_key(monkeypatch):
+    generate = make_generator(monkeypatch, StubResponses(), api_key="  ")
+    with pytest.raises(GenerationError, match="OPENAI_API_KEY"):
+        generate("s", "u")
+
+
+def test_openai_errors_become_generation_errors(monkeypatch):
+    import httpx
+    from openai import AuthenticationError, OpenAIError
+
+    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    rejected = AuthenticationError(
+        "bad key", response=httpx.Response(401, request=request), body=None
+    )
+    generate = make_generator(monkeypatch, StubResponses(rejected))
+    with pytest.raises(GenerationError, match="rejected the API key"):
+        generate("s", "u")
+
+    generate = make_generator(monkeypatch, StubResponses(OpenAIError("boom")))
+    with pytest.raises(GenerationError, match="request failed"):
+        generate("s", "u")
