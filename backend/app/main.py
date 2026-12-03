@@ -34,13 +34,15 @@ class Services:
 
 def build_services() -> Services:
     settings = get_settings()
+    embedder = Embedder()
+    embedder.embed_query("warm up")  # load the model now so the first question is fast
     return Services(
         store=VectorStore(
             dimensions=DIMENSIONS,
             path=settings.qdrant_path,
             url=settings.qdrant_url or None,
         ),
-        embedder=Embedder(),
+        embedder=embedder,
         generate=llm_generator(
             settings.llm_provider, settings.llm_api_key, settings.llm_model
         ),

@@ -16,6 +16,7 @@ class SearchRequest(BaseModel):
 
 class AnswerRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
+    mode: Literal["hybrid", "dense", "sparse"] = "hybrid"
     limit: int = Field(default=5, ge=1, le=20)
     document_id: DocumentId | None = None
 
@@ -60,6 +61,7 @@ class SourceOut(ResultOut):
 
 class AnswerResponse(BaseModel):
     question: str
+    mode: str
     answer: str
     insufficient_context: bool
     cited_sources: list[int]

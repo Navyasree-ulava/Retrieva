@@ -8,7 +8,7 @@ from openai import AuthenticationError, NotFoundError, OpenAI, OpenAIError
 
 from app.errors import GenerationError
 from app.rrf import Result
-from app.search import Retriever
+from app.search import Mode, Retriever
 
 INSUFFICIENT_CONTEXT_ANSWER = (
     "The provided documents do not contain enough information to answer this question."
@@ -166,6 +166,7 @@ def answer_question(
     *,
     retriever: Retriever,
     generate: Generator,
+    mode: Mode = "hybrid",
     limit: int = 5,
     document_id: str | None = None,
 ) -> Answer:
@@ -174,7 +175,9 @@ def answer_question(
     if not question:
         raise ValueError("question cannot be empty.")
 
-    results = retriever.search(question, limit=limit, document_id=document_id)
+    results = retriever.search(
+        question, mode=mode, limit=limit, document_id=document_id
+    )
     sources, context, truncated = build_context(results)
 
     # Nothing relevant was retrieved: do not call the model or guess.

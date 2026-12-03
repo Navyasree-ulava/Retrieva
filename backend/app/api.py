@@ -52,9 +52,10 @@ def _result_out(result: Result) -> dict:
     }
 
 
-def _answer_out(question: str, answer: Answer) -> AnswerResponse:
+def _answer_out(question: str, mode: str, answer: Answer) -> AnswerResponse:
     return AnswerResponse(
         question=question,
+        mode=mode,
         answer=answer.answer,
         insufficient_context=answer.insufficient_context,
         cited_sources=answer.cited,
@@ -147,10 +148,11 @@ def answer(body: AnswerRequest, request: Request):
         body.question,
         retriever=services.retriever,
         generate=services.generate,
+        mode=body.mode,
         limit=body.limit,
         document_id=body.document_id,
     )
-    return _answer_out(body.question, result)
+    return _answer_out(body.question, body.mode, result)
 
 
 def register_error_handlers(app) -> None:

@@ -35,6 +35,7 @@ export interface SearchResponse {
 
 export interface AnswerResponse {
   question: string;
+  mode: Mode;
   answer: string;
   insufficient_context: boolean;
   cited_sources: number[];

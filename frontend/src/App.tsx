@@ -6,13 +6,12 @@ import DocumentPanel from "./components/DocumentPanel";
 import EmptyState from "./components/EmptyState";
 import { AlertIcon, CloseIcon, SearchIcon } from "./components/Icons";
 import Skeleton from "./components/Skeleton";
-import SourceList from "./components/SourceList";
-import type {
-  AnswerResponse,
-  DocumentInfo,
-  Mode,
-  SearchResponse,
-} from "./types";
+import CompareView, { type Comparison } from "./components/CompareView";
+import type { AnswerResponse, DocumentInfo, Mode } from "./types";
+
+type Result =
+  | { kind: "answer"; data: AnswerResponse }
+  | { kind: "compare"; query: string; lists: Comparison };
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
@@ -20,8 +19,8 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<AnswerResponse | null>(null);
-  const [passages, setPassages] = useState<SearchResponse | null>(null);
+  const [mode, setMode] = useState<Mode>("hybrid");
+  const [result, setResult] = useState<Result | null>(null);
 
   const refresh = useCallback(async () => {
     setDocuments(await api.listDocuments());
@@ -60,31 +59,37 @@ export default function App() {
       await refresh();
     });
 
+  // Show the loading state while a request runs, and clear the previous result.
+  const withResult = (load: () => Promise<Result>) =>
+    run(async () => {
+      setWorking(true);
+      setResult(null);
+      try {
+        setResult(await load());
+      } finally {
+        setWorking(false);
+      }
+    });
+
   const ask = (question: string) =>
-    run(async () => {
-      setWorking(true);
-      setPassages(null);
-      setAnswer(null);
-      try {
-        setAnswer(await api.ask(question, selectedId));
-      } finally {
-        setWorking(false);
-      }
+    withResult(async () => ({
+      kind: "answer",
+      data: await api.ask(question, mode, selectedId),
+    }));
+
+  const compare = (query: string) =>
+    withResult(async () => {
+      const modes: Mode[] = ["dense", "sparse", "hybrid"];
+      const responses = await Promise.all(
+        modes.map((method) => api.search(query, method, selectedId)),
+      );
+      const lists = Object.fromEntries(
+        modes.map((method, index) => [method, responses[index].results]),
+      ) as Comparison;
+      return { kind: "compare", query, lists };
     });
 
-  const searchPassages = (query: string, mode: Mode) =>
-    run(async () => {
-      setWorking(true);
-      setAnswer(null);
-      setPassages(null);
-      try {
-        setPassages(await api.search(query, mode, selectedId));
-      } finally {
-        setWorking(false);
-      }
-    });
-
-  const showEmptyState = !working && !answer && !passages;
+  const showEmptyState = !working && !result;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-10">
@@ -130,7 +135,7 @@ export default function App() {
         </div>
       )}
 
-      <div className="grid items-start gap-6 md:grid-cols-[330px_1fr]">
+      <div className="grid items-start gap-6 md:grid-cols-[350px_1fr]">
         <div className="md:sticky md:top-6">
           <DocumentPanel
             documents={documents}
@@ -146,18 +151,15 @@ export default function App() {
           <AskPanel
             busy={working}
             disabled={documents.length === 0}
+            mode={mode}
+            onModeChange={setMode}
             onAsk={ask}
-            onSearch={searchPassages}
+            onCompare={compare}
           />
           {working && <Skeleton />}
-          {answer && <AnswerView result={answer} />}
-          {passages && (
-            <div className="animate-fade-up">
-              <SourceList
-                title={`Passages (${passages.mode})`}
-                passages={passages.results}
-              />
-            </div>
+          {result?.kind === "answer" && <AnswerView result={result.data} />}
+          {result?.kind === "compare" && (
+            <CompareView query={result.query} lists={result.lists} />
           )}
           {showEmptyState && <EmptyState />}
         </div>

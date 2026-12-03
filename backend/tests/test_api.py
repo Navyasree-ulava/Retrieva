@@ -146,3 +146,21 @@ def test_generation_failure_returns_502(client, services):
     response = client.post("/api/answer", json={"question": "remote days?"})
     assert response.status_code == 502
     assert "LLM_API_KEY" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "dense", "sparse"])
+def test_answer_uses_the_requested_retrieval_mode(client, services, mode):
+    services.generate = FakeLLM("Two remote days [Source 1].")
+    upload(client, "a.txt", b"Employees may work remotely two days each week.")
+    body = client.post(
+        "/api/answer", json={"question": "remote days", "mode": mode}
+    ).json()
+    assert body["mode"] == mode
+    source = body["sources"][0]
+    assert (source["dense_rank"] is not None) == (mode in ("hybrid", "dense"))
+    assert (source["sparse_rank"] is not None) == (mode in ("hybrid", "sparse"))
+
+
+def test_answer_rejects_unknown_mode(client):
+    response = client.post("/api/answer", json={"question": "x", "mode": "magic"})
+    assert response.status_code == 422

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { DocumentInfo } from "../types";
+import { displayName } from "../text";
 import FileBadge from "./FileBadge";
 import { Spinner, TrashIcon, UploadIcon } from "./Icons";
 
@@ -112,10 +113,10 @@ export default function DocumentPanel({
                   <FileBadge fileName={document.file_name} />
                   <span className="min-w-0">
                     <span
-                      className="block truncate text-sm font-medium"
+                      className="line-clamp-2 break-words text-sm font-medium leading-snug"
                       title={document.file_name}
                     >
-                      {document.file_name}
+                      {displayName(document.file_name)}
                     </span>
                     <span className="block text-xs text-slate-400">
                       {document.chunk_count}{" "}

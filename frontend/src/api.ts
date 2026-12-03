@@ -48,8 +48,12 @@ export const search = (
     post({ query, mode, document_id: documentId }),
   );
 
-export const ask = (question: string, documentId: string | null) =>
+export const ask = (
+  question: string,
+  mode: Mode,
+  documentId: string | null,
+) =>
   request<AnswerResponse>(
     "/answer",
-    post({ question, document_id: documentId }),
+    post({ question, mode, document_id: documentId }),
   );
