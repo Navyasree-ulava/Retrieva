@@ -35,6 +35,21 @@ contains.
 
 SOURCE_MARKER = re.compile(r"\[Source ([1-9][0-9]*)\]")
 BRACKETED = re.compile(r"\[([^\]]*)\]")
+# A bracket that lists several sources, such as [Source 1, 2] or [Source 1, Source 2].
+GROUPED_MARKER = re.compile(
+    r"\[\s*sources?\s*(\d+(?:\s*(?:,|and|&)\s*(?:sources?\s*)?\d+)+)\s*\]",
+    re.IGNORECASE,
+)
+
+
+def normalize_citations(text: str) -> str:
+    """Split grouped citations into one marker per source: [Source 1] [Source 2]."""
+
+    def split(match: re.Match) -> str:
+        numbers = re.findall(r"\d+", match.group(1))
+        return " ".join(f"[Source {number}]" for number in numbers)
+
+    return GROUPED_MARKER.sub(split, text)
 
 
 @dataclass(frozen=True)
@@ -171,7 +186,7 @@ def answer_question(
     last_error: ValueError | None = None
 
     for _ in range(ATTEMPTS):
-        text = generate(SYSTEM_PROMPT, user_prompt).strip()
+        text = normalize_citations(generate(SYSTEM_PROMPT, user_prompt).strip())
         if text == INSUFFICIENT_CONTEXT_ANSWER:
             return Answer(text, insufficient_context=True, truncated=truncated)
         try:

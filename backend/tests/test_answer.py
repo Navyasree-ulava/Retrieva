@@ -7,6 +7,7 @@ from app.answer import (
     build_context,
     find_citations,
     llm_generator,
+    normalize_citations,
 )
 from app.errors import GenerationError
 from app.indexing import index_file
@@ -206,3 +207,35 @@ def test_empty_model_reply_is_an_error(monkeypatch):
     generate, _ = make_generator(monkeypatch, StubCompletions(content="  "))
     with pytest.raises(GenerationError, match="empty answer"):
         generate("s", "u")
+
+
+# ---- grouped citations from real models ------------------------------------
+
+
+@pytest.mark.parametrize(
+    "written,expected",
+    [
+        ("A [Source 1, Source 2].", "A [Source 1] [Source 2]."),
+        ("A [Source 1, 2].", "A [Source 1] [Source 2]."),
+        ("A [Source 1 and 2].", "A [Source 1] [Source 2]."),
+        ("A [source 3, source 1, 2].", "A [Source 3] [Source 1] [Source 2]."),
+        ("A [Source 1] and [Source 2].", "A [Source 1] and [Source 2]."),
+        ("Keep [this] and [Source 1].", "Keep [this] and [Source 1]."),
+    ],
+)
+def test_grouped_citations_are_split_into_single_markers(written, expected):
+    assert normalize_citations(written) == expected
+
+
+def test_grouped_citations_pass_validation_after_normalizing(retriever):
+    llm = FakeLLM("Remote work is allowed [Source 1, Source 1].")
+    answer = answer_question("remote", retriever=retriever, generate=llm)
+    assert answer.cited == [1, 1]
+    assert "[Source 1] [Source 1]" in answer.answer
+    assert len(llm.calls) == 1
+
+
+def test_grouped_citation_of_unknown_source_is_still_rejected(retriever):
+    llm = FakeLLM("Claim [Source 1, Source 7].")
+    with pytest.raises(GenerationError, match="invalid citations"):
+        answer_question("remote", retriever=retriever, generate=llm)
