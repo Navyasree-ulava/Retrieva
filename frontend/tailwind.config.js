@@ -3,11 +3,19 @@ export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
-      colors: {
-        background: "#080c12",
-        surface: "#0f1722",
-        border: "#334155",
-        accent: "#38bdf8",
+      keyframes: {
+        "fade-up": {
+          from: { opacity: "0", transform: "translateY(8px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        shimmer: {
+          "0%": { backgroundPosition: "-200% 0" },
+          "100%": { backgroundPosition: "200% 0" },
+        },
+      },
+      animation: {
+        "fade-up": "fade-up 0.35s ease-out both",
+        shimmer: "shimmer 1.6s linear infinite",
       },
     },
   },

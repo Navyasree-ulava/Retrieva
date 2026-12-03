@@ -84,7 +84,7 @@ describe("Retrieva", () => {
 
     const answer = (await screen.findByText("Answer")).closest("section")!;
     expect(within(answer).getByText(/Two days a week/)).toBeVisible();
-    expect(within(answer).getByText("[Source 1]")).toBeVisible();
+    expect(within(answer).getByRole("button", { name: "Source 1" })).toBeVisible();
     expect(screen.getByText("Sources")).toBeVisible();
     expect(screen.getByText("Retrieval details")).toBeVisible();
 
@@ -98,7 +98,7 @@ describe("Retrieva", () => {
   it("shows matching passages for the chosen retrieval mode", async () => {
     const user = await uploadFile();
     await user.type(screen.getByLabelText("Question"), "remote");
-    await user.selectOptions(screen.getByLabelText("Retrieval mode"), "sparse");
+    await user.click(screen.getByRole("radio", { name: "Sparse" }));
     await user.click(screen.getByRole("button", { name: "Search passages" }));
 
     expect(await screen.findByText("Passages (sparse)")).toBeVisible();
