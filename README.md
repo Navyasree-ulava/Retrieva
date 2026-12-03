@@ -36,10 +36,9 @@ Everything is in `.env` (see `.env.example`).
 | --- | --- | --- |
 | `LLM_PROVIDER` | `gemini` or `grok` | `gemini` |
 | `LLM_API_KEY` | Your Gemini or Grok key. Needed only for answers; upload and search work without it. | empty |
-| `LLM_MODEL` | Optional model name. Empty uses the provider's default (`gemini-2.5-flash` or `grok-4`). | empty |
-| `QDRANT_PATH` | Local folder for vector data | `./data/qdrant` |
-| `QDRANT_URL` | Use a Qdrant server instead, e.g. `http://localhost:6333` (`docker compose up -d`) | empty |
-| `MAX_UPLOAD_MB` | Upload size limit | `10` |
+| `LLM_MODEL` | Optional. Only set it if the default model name is rejected. | provider default |
+
+Embeddings run locally, so the LLM key is the only credential. Vectors are saved in `./data/qdrant`. Advanced options, all optional: `QDRANT_PATH` (different data folder), `QDRANT_URL` (use a Qdrant server) and `MAX_UPLOAD_MB` (default 10).
 
 ### Getting an API key
 
