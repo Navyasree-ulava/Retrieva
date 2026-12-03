@@ -1,0 +1,45 @@
+Checking environment configuration...
+
+.env file exists and has been created with simplified settings for college project.
+
+Key settings in .env:
+- ENVIRONMENT=development
+- LOG_LEVEL=INFO
+- OBSERVABILITY_ENABLED=false
+- SECURITY_HEADERS_ENABLED=false (will be checked in middleware)
+- CORS_ENABLED=true
+- CORS_ALLOWED_ORIGINS=["http://localhost:3000","http://127.0.0.1:3000"]
+- API_AUTH_ENABLED=false
+- API_AUTH_PROTECT_SEARCH=false
+- DENSE_EMBEDDING_PROVIDER=sentence_transformers
+- DENSE_EMBEDDING_DIMENSIONS=384
+- GENERATION_PROVIDER=deterministic
+- QDRANT_URL=http://localhost:6333
+- QDRANT_API_KEY=(empty - local unauthenticated)
+- GEMINI_API_KEY=(empty - using local embeddings)
+- QDRANT_HEALTH_TIMEOUT_SECONDS=3.0
+- HYBRID_DENSE_WEIGHT=1.5
+- HYBRID_SPARSE_WEIGHT=1.0
+- HYBRID_RRF_K=60
+- CONTEXT_MAX_CHARACTERS=12000
+- CONTEXT_MAX_SOURCES=8
+- CONTEXT_INCLUDE_METADATA_HEADERS=false
+- PROMPT_MAX_QUESTION_CHARACTERS=2000
+- PROMPT_REQUIRE_CITATIONS=true
+- PROMPT_ALLOW_GENERAL_KNOWLEDGE=false
+- GENERATION_REQUIRE_ANSWER_CITATIONS=true
+- GROUNDED_ANSWER_RATE_LIMIT_ENABLED=false
+
+Unnecessary/bypass items removed/Disabled:
+1. Security headers (X-Content-Type-Options, X-Frame-Options, etc.) - disabled via SECURITY_HEADERS_ENABLED=false
+2. API key authentication - disabled via API_AUTH_ENABLED=false, no X-API-Key header required
+3. Gemini API key - not needed since using sentence_transformers locally
+4. OpenAI API key - not needed since using deterministic generation provider
+5. Rate limiting for grounded answers - disabled via GROUNDED_ANSWER_RATE_LIMIT_ENABLED=false
+6. Observability logging - reduced via OBSERVABILITY_ENABLED=false
+7. CORS restricted for local development - enabled with localhost origins only
+
+The project can now be run simply with:
+1. Docker Compose: docker compose up -d qdrant
+2. Backend: python -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+3. Frontend: cd frontend && npm run dev

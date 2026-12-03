@@ -1,0 +1,21 @@
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from app.core.config import get_settings
+s = get_settings()
+print('API_AUTH_ENABLED:', s.api_auth_enabled)
+print('CORS_ENABLED:', s.cors_enabled)
+print('DENSE_EMBEDDING_PROVIDER:', s.dense_embedding_provider)
+print('LOG_LEVEL:', s.log_level)
+print('OBSERVABILITY_ENABLED:', s.observability_enabled)
+print('TRUSTED_HOSTS:', s.trusted_hosts)
+print('CORS_ALLOWED_ORIGINS:', s.cors_allowed_origins)
+print('API_AUTH_HEADER_NAME:', s.api_auth_header_name)
+print('API_AUTH_PROTECT_SEARCH:', s.api_auth_protect_search)
+print('QDRANT_URL:', s.qdrant_url)
+print('DENSE_EMBEDDING_DIMENSIONS:', s.dense_embedding_dimensions)
+print('GENERATION_PROVIDER:', s.generation_provider)
+print('GROUNDED_ANSWER_RATE_LIMIT_ENABLED:', s.grounded_answer_rate_limit_enabled)
+print('CONTEXT_INCLUDE_METADATA_HEADERS:', s.context_include_metadata_headers)
+print()
+print('All settings loaded from .env successfully!')
