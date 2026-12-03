@@ -6,7 +6,7 @@ from app.answer import (
     answer_question,
     build_context,
     find_citations,
-    openai_generator,
+    llm_generator,
 )
 from app.errors import GenerationError
 from app.indexing import index_file
@@ -108,57 +108,101 @@ def test_context_respects_character_budget():
     assert len(sources) == 1 and truncated
 
 
-# ---- OpenAI adapter (stubbed client, no network) ---------------------------
+# ---- Gemini / Grok adapter (stubbed client, no network) ---------------------
 
 
-class StubResponses:
-    def __init__(self, error=None):
+class StubCompletions:
+    def __init__(self, error=None, content="Answer [Source 1]."):
         self.error = error
+        self.content = content
         self.calls = []
 
     def create(self, **kwargs):
         self.calls.append(kwargs)
         if self.error:
             raise self.error
-        return type("Response", (), {"output_text": "Answer [Source 1]."})()
+        message = type("Message", (), {"content": self.content})()
+        return type(
+            "Response", (), {"choices": [type("Choice", (), {"message": message})()]}
+        )()
 
 
-def make_generator(monkeypatch, responses, api_key="sk-test"):
-    stub = type("Client", (), {"responses": responses})()
-    monkeypatch.setattr("app.answer.OpenAI", lambda **kwargs: stub)
-    return openai_generator(api_key, "test-model")
+def make_generator(
+    monkeypatch, completions, provider="gemini", api_key="key", model=""
+):
+    created = {}
+    chat = type("Chat", (), {"completions": completions})()
+
+    def fake_client(**kwargs):
+        created.update(kwargs)
+        return type("Client", (), {"chat": chat})()
+
+    monkeypatch.setattr("app.answer.OpenAI", fake_client)
+    return llm_generator(provider, api_key, model), created
 
 
-def test_openai_generator_sends_system_and_user_prompts(monkeypatch):
-    responses = StubResponses()
-    generate = make_generator(monkeypatch, responses)
+@pytest.mark.parametrize(
+    "provider,base_url,model",
+    [
+        (
+            "gemini",
+            "https://generativelanguage.googleapis.com/v1beta/openai/",
+            "gemini-2.5-flash",
+        ),
+        ("grok", "https://api.x.ai/v1", "grok-4"),
+    ],
+)
+def test_each_provider_uses_its_endpoint_and_default_model(
+    monkeypatch, provider, base_url, model
+):
+    completions = StubCompletions()
+    generate, client_args = make_generator(monkeypatch, completions, provider)
     assert generate("system text", "user text") == "Answer [Source 1]."
-    call = responses.calls[0]
-    assert call["model"] == "test-model"
-    assert call["input"] == [
+    assert client_args["base_url"] == base_url and client_args["api_key"] == "key"
+    call = completions.calls[0]
+    assert call["model"] == model
+    assert call["messages"] == [
         {"role": "system", "content": "system text"},
         {"role": "user", "content": "user text"},
     ]
 
 
-def test_openai_generator_requires_an_api_key(monkeypatch):
-    generate = make_generator(monkeypatch, StubResponses(), api_key="  ")
-    with pytest.raises(GenerationError, match="OPENAI_API_KEY"):
+def test_model_can_be_overridden(monkeypatch):
+    completions = StubCompletions()
+    generate, _ = make_generator(monkeypatch, completions, model="my-model")
+    generate("s", "u")
+    assert completions.calls[0]["model"] == "my-model"
+
+
+def test_unknown_provider_and_missing_key_are_rejected(monkeypatch):
+    with pytest.raises(ValueError, match="LLM_PROVIDER"):
+        llm_generator("openai", "key")
+    generate, _ = make_generator(monkeypatch, StubCompletions(), api_key="  ")
+    with pytest.raises(GenerationError, match="LLM_API_KEY"):
         generate("s", "u")
 
 
-def test_openai_errors_become_generation_errors(monkeypatch):
+def test_provider_errors_become_generation_errors(monkeypatch):
     import httpx
-    from openai import AuthenticationError, OpenAIError
+    from openai import AuthenticationError, NotFoundError, OpenAIError
 
-    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
-    rejected = AuthenticationError(
-        "bad key", response=httpx.Response(401, request=request), body=None
-    )
-    generate = make_generator(monkeypatch, StubResponses(rejected))
-    with pytest.raises(GenerationError, match="rejected the API key"):
-        generate("s", "u")
+    request = httpx.Request("POST", "https://example.test/chat/completions")
 
-    generate = make_generator(monkeypatch, StubResponses(OpenAIError("boom")))
-    with pytest.raises(GenerationError, match="request failed"):
+    def status_error(cls, code):
+        return cls("x", response=httpx.Response(code, request=request), body=None)
+
+    cases = [
+        (status_error(AuthenticationError, 401), "rejected LLM_API_KEY"),
+        (status_error(NotFoundError, 404), "Set LLM_MODEL"),
+        (OpenAIError("boom"), "request failed"),
+    ]
+    for error, message in cases:
+        generate, _ = make_generator(monkeypatch, StubCompletions(error))
+        with pytest.raises(GenerationError, match=message):
+            generate("s", "u")
+
+
+def test_empty_model_reply_is_an_error(monkeypatch):
+    generate, _ = make_generator(monkeypatch, StubCompletions(content="  "))
+    with pytest.raises(GenerationError, match="empty answer"):
         generate("s", "u")

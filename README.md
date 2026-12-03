@@ -5,7 +5,7 @@ A small RAG app. Upload documents, search them, and get answers with citations.
 - **Dense retrieval** finds passages by meaning (MiniLM sentence embeddings).
 - **Sparse retrieval** finds passages by keywords (hashed term-frequency vectors).
 - **Hybrid retrieval** fuses both rankings with weighted Reciprocal Rank Fusion.
-- **Grounded answers** come from an LLM that may only use the retrieved passages. Every claim is cited as `[Source N]`, and the app says so when the documents don't contain the answer.
+- **Grounded answers** come from an LLM (Gemini or Grok) that may only use the retrieved passages. Every claim is cited as `[Source N]`, and the app says so when the documents don't contain the answer.
 
 Supported files: `.txt`, `.md`, `.pdf` (text-based), `.docx`.
 
@@ -15,7 +15,7 @@ You need Python 3.11 or 3.12 and Node 18+.
 
 ```bash
 pip install -e ".[dev]"
-cp .env.example .env            # then add your OPENAI_API_KEY
+cp .env.example .env            # then add your LLM_API_KEY
 uvicorn app.main:app --app-dir backend --reload
 ```
 
@@ -34,11 +34,26 @@ Everything is in `.env` (see `.env.example`).
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | Generates answers. Upload and search work without it. | empty |
-| `OPENAI_MODEL` | Answer model | `gpt-4.1-mini` |
+| `LLM_PROVIDER` | `gemini` or `grok` | `gemini` |
+| `LLM_API_KEY` | Your Gemini or Grok key. Needed only for answers; upload and search work without it. | empty |
+| `LLM_MODEL` | Optional model name. Empty uses the provider's default (`gemini-2.5-flash` or `grok-4`). | empty |
 | `QDRANT_PATH` | Local folder for vector data | `./data/qdrant` |
 | `QDRANT_URL` | Use a Qdrant server instead, e.g. `http://localhost:6333` (`docker compose up -d`) | empty |
 | `MAX_UPLOAD_MB` | Upload size limit | `10` |
+
+### Getting an API key
+
+- **Gemini (free tier available):** open [Google AI Studio](https://aistudio.google.com/apikey), sign in with a Google account, click **Create API key**, and copy it.
+- **Grok:** sign in at the [xAI console](https://console.x.ai), open **API Keys**, create a key, and copy it. xAI may require adding credit before the key works.
+
+Then in `.env`:
+
+```
+LLM_PROVIDER=gemini     # or grok
+LLM_API_KEY=your-key-here
+```
+
+If you see "has no model named …", model names change over time: copy a current name from the provider's docs into `LLM_MODEL`.
 
 Tuning values (chunk size, RRF constant, weights) are plain constants in the code.
 
@@ -74,7 +89,7 @@ backend/app/
   indexing.py    upload -> chunks -> vectors -> store
   search.py      dense, sparse and hybrid search
   rrf.py         Reciprocal Rank Fusion
-  answer.py      prompt, OpenAI call, citation checks
+  answer.py      prompt, Gemini/Grok call, citation checks
 frontend/src/    one page: documents, questions, answers, sources
 ```
 
@@ -82,7 +97,7 @@ frontend/src/    one page: documents, questions, answers, sources
 
 - There is no login. The app is meant for one person on their own machine, and `uvicorn` listens on `127.0.0.1` by default. If you expose it to a network, put authentication in front of it.
 - Uploads are limited to four extensions and a size cap, the filename is reduced to its base name, files are parsed from a temporary folder that is deleted afterwards, and request fields are validated.
-- Your OpenAI key lives only in `.env`, which is git-ignored, and is never sent to the browser.
+- Your API key lives only in `.env`, which is git-ignored, and is never sent to the browser.
 
 ## Tests
 

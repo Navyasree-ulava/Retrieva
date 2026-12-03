@@ -139,10 +139,10 @@ def test_generation_failure_returns_502(client, services):
     from app.errors import GenerationError
 
     def broken(system_prompt, user_prompt):
-        raise GenerationError("OPENAI_API_KEY is not set.")
+        raise GenerationError("LLM_API_KEY is not set.")
 
     services.generate = broken
     upload(client, "a.txt", b"remote work two days each week")
     response = client.post("/api/answer", json={"question": "remote days?"})
     assert response.status_code == 502
-    assert "OPENAI_API_KEY" in response.json()["detail"]
+    assert "LLM_API_KEY" in response.json()["detail"]

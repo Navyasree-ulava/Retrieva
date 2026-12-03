@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from openai import AuthenticationError, OpenAI, OpenAIError
+from openai import AuthenticationError, NotFoundError, OpenAI, OpenAIError
 
 from app.errors import GenerationError
 from app.rrf import Result
@@ -52,28 +52,54 @@ class Answer:
     truncated: bool = False
 
 
-def openai_generator(api_key: str, model: str) -> Generator:
-    """Create a generator backed by the OpenAI Responses API."""
-    client = OpenAI(api_key=api_key or "missing", timeout=60, max_retries=2)
+# Both providers expose an OpenAI-compatible API, so one client works for either.
+PROVIDERS = {
+    "gemini": (
+        "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "gemini-2.5-flash",
+    ),
+    "grok": ("https://api.x.ai/v1", "grok-4"),
+}
+
+
+def llm_generator(provider: str, api_key: str, model: str = "") -> Generator:
+    """Create a generator for Gemini or Grok. `model` overrides the default."""
+    if provider not in PROVIDERS:
+        raise ValueError(f"LLM_PROVIDER must be one of: {', '.join(PROVIDERS)}.")
+    base_url, default_model = PROVIDERS[provider]
+    model = model.strip() or default_model
+    client = OpenAI(
+        api_key=api_key.strip() or "missing",
+        base_url=base_url,
+        timeout=60,
+        max_retries=2,
+    )
 
     def generate(system_prompt: str, user_prompt: str) -> str:
         if not api_key.strip():
-            raise GenerationError(
-                "OPENAI_API_KEY is not set. Add it to your .env file."
-            )
+            raise GenerationError("LLM_API_KEY is not set. Add it to your .env file.")
         try:
-            response = client.responses.create(
+            response = client.chat.completions.create(
                 model=model,
-                input=[
+                messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
             )
         except AuthenticationError as error:
-            raise GenerationError("OpenAI rejected the API key.") from error
+            raise GenerationError(f"{provider} rejected LLM_API_KEY.") from error
+        except NotFoundError as error:
+            raise GenerationError(
+                f"{provider} has no model named '{model}'. Set LLM_MODEL in .env."
+            ) from error
         except OpenAIError as error:
-            raise GenerationError("The OpenAI request failed. Try again.") from error
-        return response.output_text
+            raise GenerationError(
+                f"The {provider} request failed. Try again."
+            ) from error
+        text = response.choices[0].message.content if response.choices else None
+        if not text or not text.strip():
+            raise GenerationError(f"{provider} returned an empty answer. Try again.")
+        return text
 
     return generate
 

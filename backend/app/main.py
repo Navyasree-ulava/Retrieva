@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.answer import Generator, openai_generator
+from app.answer import Generator, llm_generator
 from app.api import register_error_handlers, router
 from app.config import get_settings
 from app.embeddings import DIMENSIONS, Embedder
@@ -41,7 +41,9 @@ def build_services() -> Services:
             url=settings.qdrant_url or None,
         ),
         embedder=Embedder(),
-        generate=openai_generator(settings.openai_api_key, settings.openai_model),
+        generate=llm_generator(
+            settings.llm_provider, settings.llm_api_key, settings.llm_model
+        ),
         max_upload_bytes=settings.max_upload_mb * 1024 * 1024,
     )
 
