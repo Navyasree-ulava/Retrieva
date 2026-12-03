@@ -1,61 +1,26 @@
-# Environment variables
+# Secrets
 .env
 .env.*
 !.env.example
-.vercel/
 
-# Python virtual environments
+# Python
 .venv/
-venv/
-env/
-
-# Python-generated files
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-
-# Testing and code-quality caches
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
-.coverage
-htmlcov/
 
-# Build output
-build/
-dist/
-*.egg-info/
-
-# Application data
-uploads/
-storage/
+# Local vector data and uploads
 data/
-logs/
-*.log
 
-# Vector database local storage
-qdrant_storage/
-
-# Frontend dependencies and builds
+# Frontend
 node_modules/
-frontend/node_modules/
-frontend/.npm-cache/
-.next/
-dist/
 frontend/dist/
-frontend/.env
 frontend/coverage/
-public/
 
-# Editors
+# Editors and OS
 .vscode/
 .idea/
-
-# Operating-system files
 .DS_Store
 Thumbs.db
-desktop.ini
-
-.vercel
-.env*

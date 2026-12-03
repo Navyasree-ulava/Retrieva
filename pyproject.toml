@@ -3,40 +3,29 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hybrid-search-rag"
+name = "retrieva"
 version = "0.1.0"
-description = "A hybrid retrieval-augmented generation system for internal documents."
+description = "A small hybrid RAG app with dense and sparse retrieval, RRF and cited answers."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "fastapi>=0.115,<1.0",
-    "google-genai>=1.0,<2.0",
     "openai>=1.99,<3.0",
     "pydantic-settings>=2.7,<3.0",
     "pypdf>=6.0,<7.0",
-    "qdrant-client>=1.14,<2.0",
     "python-docx>=1.2,<2.0",
     "python-multipart>=0.0.20,<1.0",
-    "uvicorn[standard]>=0.34,<1.0",
+    "qdrant-client>=1.14,<2.0",
+    "sentence-transformers>=5.0,<6.0",
+    "uvicorn>=0.34,<1.0",
 ]
 
 [project.optional-dependencies]
-local-embeddings = [
-    "sentence-transformers==5.6.0",
-]
-test = [
-    "httpx2>=2.0,<3.0",
-    "pytest>=8.3,<9.0",
-    "reportlab>=4.2,<5.0",
-    "ruff>=0.9,<1.0",
-    "sentence-transformers==5.6.0",
-]
 dev = [
     "httpx2>=2.0,<3.0",
-    "pytest>=8.3,<9.0",
+    "pytest>=8.3,<10.0",
     "reportlab>=4.2,<5.0",
     "ruff>=0.9,<1.0",
-    "sentence-transformers==5.6.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -54,10 +43,4 @@ line-length = 88
 src = ["backend"]
 
 [tool.ruff.lint]
-select = [
-    "E",
-    "F",
-    "I",
-    "UP",
-    "B",
-]
+select = ["E", "F", "I", "UP", "B"]

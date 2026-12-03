@@ -1,123 +1,68 @@
-import logging
+"""Retrieva FastAPI application."""
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import FastAPI
-from starlette.middleware.cors import CORSMiddleware
-from starlette.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from app.api.dependencies import shutdown_dependencies
-from app.api.router import api_router
-from app.core.config import get_settings
-from app.observability.logging import SafeJsonFormatter
-from app.observability.middleware import RequestIDMiddleware
-from app.security.middleware import (
-    JsonRequestSizeLimitMiddleware,
-    SecurityHeadersMiddleware,
-)
+from app.answer import Generator, openai_generator
+from app.api import register_error_handlers, router
+from app.config import get_settings
+from app.embeddings import DIMENSIONS, Embedder
+from app.search import Retriever
+from app.store import VectorStore
 
-THIRD_PARTY_TRANSPORT_LOGGERS = (
-    "httpx",
-    "httpcore",
-    "httpcore.connection",
-    "httpcore.http11",
-    "httpcore.http2",
-    "httpcore.proxy",
-    "httpcore.socks",
-    "urllib3",
-    "urllib3.connectionpool",
-    "qdrant_client",
-)
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
-def configure_third_party_transport_logging() -> None:
-    for logger_name in THIRD_PARTY_TRANSPORT_LOGGERS:
-        logging.getLogger(logger_name).setLevel(logging.WARNING)
+@dataclass
+class Services:
+    """Everything the routes need. Tests pass in fakes."""
+
+    store: VectorStore
+    embedder: Embedder
+    generate: Generator
+    max_upload_bytes: int
+
+    @property
+    def retriever(self) -> Retriever:
+        return Retriever(self.store, self.embedder)
 
 
-def configure_logging(log_level: str) -> None:
-    level = getattr(logging, log_level)
-    root_logger = logging.getLogger()
-    if not root_logger.handlers:
-        logging.basicConfig(level=level)
-    root_logger.setLevel(level)
-    formatter = SafeJsonFormatter()
-    for handler in root_logger.handlers:
-        handler.setFormatter(formatter)
-    logging.getLogger("app.grounded_answer").setLevel(level)
-    logging.getLogger("app.observability").setLevel(level)
-    configure_third_party_transport_logging()
-
-
-@asynccontextmanager
-async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-    try:
-        yield
-    finally:
-        shutdown_dependencies()
-
-
-def create_application() -> FastAPI:
-    """Create and configure the FastAPI application."""
+def build_services() -> Services:
     settings = get_settings()
-    configure_logging(settings.log_level)
-
-    application = FastAPI(
-        title=settings.app_name,
-        version=settings.app_version,
-        lifespan=lifespan,
-        description=(
-            "API for indexing and searching internal documents "
-            "using hybrid retrieval and grounded generation."
+    return Services(
+        store=VectorStore(
+            dimensions=DIMENSIONS,
+            path=settings.qdrant_path,
+            url=settings.qdrant_url or None,
         ),
+        embedder=Embedder(),
+        generate=openai_generator(settings.openai_api_key, settings.openai_model),
+        max_upload_bytes=settings.max_upload_mb * 1024 * 1024,
     )
 
-    application.add_middleware(
-        TrustedHostMiddleware,
-        allowed_hosts=settings.trusted_hosts,
-    )
-    if settings.cors_enabled:
-        application.add_middleware(
-            CORSMiddleware,
-            allow_origins=settings.cors_allowed_origins,
-            allow_credentials=settings.cors_allow_credentials,
-            allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-            allow_headers=[
-                "Accept",
-                "Authorization",
-                "Content-Type",
-                "X-API-Key",
-                "X-Request-ID",
-            ],
-            expose_headers=[
-                "X-Request-ID",
-                "X-RateLimit-Limit",
-                "X-RateLimit-Remaining",
-                "X-RateLimit-Reset",
-                "Retry-After",
-            ],
-        )
-    application.add_middleware(
-        JsonRequestSizeLimitMiddleware,
-        max_bytes=settings.max_json_request_bytes,
-        observability_enabled=settings.observability_enabled,
-    )
-    application.add_middleware(
-        SecurityHeadersMiddleware,
-        enabled=settings.security_headers_enabled,
-    )
-    # Request IDs wrap handled security/size responses so rejections remain traceable.
-    application.add_middleware(
-        RequestIDMiddleware,
-        observability_enabled=settings.observability_enabled,
-    )
 
-    application.include_router(
-        api_router,
-        prefix=settings.api_v1_prefix,
-    )
+def create_app(services: Services | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.services = services or build_services()
+        try:
+            yield
+        finally:
+            app.state.services.store.close()
 
-    return application
+    app = FastAPI(title="Retrieva", lifespan=lifespan)
+    app.include_router(router)
+    register_error_handlers(app)
+
+    # After `npm run build` the API also serves the UI from a single process.
+    if FRONTEND_DIST.is_dir():
+        app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="ui")
+    return app
 
 
-app = create_application()
+app = create_app()
