@@ -105,4 +105,8 @@ pytest                          # backend (uses a fake embedder and LLM; no key 
 npm --prefix frontend test      # frontend
 ```
 
-Sample documents to try are in `datasets/sample-documents/`.
+Two sample PDFs are in `datasets/sample-documents/`. Upload both, then try:
+
+- "What is the initial response target for a P1 critical issue?"
+- "What does the fusion layer do, and which document describes the support hours?"
+- "What is the CEO's salary at Aster Labs?" (not in the documents, so you get the insufficient-context answer)
