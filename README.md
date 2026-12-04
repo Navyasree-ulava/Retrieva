@@ -1,6 +1,6 @@
 # Retrieva
 
-A small RAG app. Upload documents, search them, and get answers with citations.
+A RAG app. Upload documents, search them, and get answers with citations.
 
 - **Dense retrieval** finds passages by meaning (MiniLM sentence embeddings).
 - **Sparse retrieval** finds passages by keywords (hashed term-frequency vectors).
